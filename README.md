@@ -1,16 +1,6 @@
 <!DOCTYPE html>
 <html>
-<body>
-    <div id="result">Waiting for flag...</div>
-    <script>
-        fetch(`http://127.0.0.1:9000/flag`)
-            .then(response => response.text())
-            .then(data => {
-                document.getElementById('result').innerText = data;
-            })
-            .catch(err => {
-                document.getElementById('result').innerText = "Error: " + err;
-            });
-    </script>
+<body style="margin:0; padding:0;">
+    <iframe src="http://127.0.0.1:9000/flag" style="width:100vw; height:100vh; border:none;"></iframe>
 </body>
 </html>
