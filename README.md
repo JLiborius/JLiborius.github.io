@@ -1,3 +1,4 @@
+test
 <script>
     const p = "fl" + "ag";
     fetch(`http://127.0.0.1:9000/${p}`)
