@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Darts counter</title>
+<meta name="claude:search" content="A darts scoreboard for 301, 501, 701 and Cricket with one to eight players. You click a dartboard, use a keypad or type T20 on the keyboard, and it handles busts, legs, checkout hints, Cricket marks and points, averages, undo and match history. Clean Apple-style look with a large dartboard and green score cards. Also known as a dart scorer, X01 counter or Cricket scoreboard.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--fill:light-dark(#e5e5ea,#2c2c2e);--ink:light-dark(#111113,#f5f5f7);--soft:light-dark(#5f5f66,#a5a5ad);--green:#127a52;--red:#cc2b33;--tint:light-dark(#0f6e49,#4ccf95)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,p{margin:0}h1{font-size:34px;line-height:1.1;letter-spacing:-.02em}h2{font-size:15px;font-weight:600;color:var(--soft);margin:22px 0 8px 4px}
+button,input{font:inherit;color:inherit}button{border:0;min-height:44px;padding:0 16px;border-radius:14px;background:var(--fill);font-weight:600;cursor:pointer;transition:scale .12s}
+button:active{scale:.96}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+.go{background:var(--green);color:#fff;width:100%;min-height:52px;border-radius:26px;font-size:17px}.plain{background:none;color:var(--tint)}
+.soft{color:var(--soft)}.card{background:var(--card);border-radius:20px;padding:4px 16px}
+.row{display:flex;align-items:center;gap:12px;min-height:52px}.row+.row{border-top:1px solid var(--fill)}.row>:first-child{flex:1}
+.seg{display:flex;background:var(--fill);border-radius:12px;padding:3px}.seg button{flex:1;background:none;border-radius:9px;min-height:40px}.seg [aria-pressed=true]{background:light-dark(#fff,#636366);box-shadow:0 1px 4px #0002}
+main{max-width:1240px;margin:auto;padding:20px max(16px,3vw) 32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:24px clamp(20px,3vw,48px);align-items:start}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding-top:14px;gap:14px}.setup #input{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main class="setup">
+
+<style>
+#home input[type=text]{flex:1;border:0;background:none;min-height:44px;width:100%;border-radius:8px}
+#home input[type=checkbox]{appearance:none;flex:none;width:52px;height:32px;border-radius:16px;background:var(--fill);position:relative;cursor:pointer;margin:0;transition:background .2s}
+#home input[type=checkbox]::after{content:"";position:absolute;inset:3px auto 3px 3px;width:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0004;transition:translate .2s}
+#home input:checked{background:var(--green)!important}#home input:checked::after{translate:20px}
+.step button,.x{width:44px;padding:0;font-size:20px}.x{background:none;color:var(--soft)}.step{display:flex;align-items:center;gap:12px}
+#start{margin-top:22px}#resume{margin-top:18px;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:64px;background:var(--card);border-radius:20px;text-align:left}#resume b{color:var(--tint)}
+details{border-top:1px solid var(--fill)}details:first-child{border:0}summary{padding:12px 0;cursor:pointer;font-weight:600}summary .soft{display:block;font-weight:400;font-size:14px}
+</style>
+<section id="home">
+ <h1>Darts</h1>
+ <button id="resume" hidden></button>
+ <h2>Game</h2>
+ <div class="card">
+  <div class="row"><div class="seg" id="scores" role="group" aria-label="Starting score"></div></div>
+  <div class="row" id="doutRow"><label for="dout">Double out</label><input type="checkbox" id="dout" role="switch"></div>
+  <p class="row soft" id="cricketInfo" style="font-size:14px"><span>Hit 20 to 15 and bull three times each to close them. Extra hits score until every opponent has closed that number. Close everything with at least as many points to win the leg.</span></p>
+  <div class="row"><span>Legs to win</span><div class="step"><button id="less" aria-label="Fewer legs">−</button><b id="legs" aria-live="polite"></b><button id="more" aria-label="More legs">+</button></div></div>
+ </div>
+ <h2>Players, first one starts</h2>
+ <div class="card" id="players"></div>
+ <button class="go" id="start">Start match</button>
+ <h2>History</h2>
+ <div class="card" id="history"></div>
+</section>
+
+<style>
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:14px}.bar h1{flex:1;font-size:20px;letter-spacing:0;text-align:center}
+#game{position:relative}#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:relative}#cards.n1{grid-template-columns:1fr}
+.p{background:var(--card);border-radius:22px;padding:14px 16px;transition:background .25s}.p.on{background:var(--green);color:#fff}
+.p div{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:500}.p div:first-child{font-size:16px;font-weight:600}.p div:first-child span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p strong{display:block;text-align:center;font:800 clamp(56px,7vw,92px)/1.1 ui-rounded,-apple-system,Inter,"Segoe UI",sans-serif;letter-spacing:-.03em}.many .p strong{font-size:clamp(40px,4.6vw,60px)}
+.pill{background:#8883;border-radius:12px;padding:0 9px;flex:none}
+#flash{position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none}#flash span{color:#fff;border-radius:26px;padding:12px 32px;font-size:34px;font-weight:800;text-align:center;line-height:1.1;box-shadow:0 10px 30px #0005;animation:pop 1.6s both}#flash small{display:block;font-size:15px;font-weight:600}
+@keyframes pop{0%{scale:.7;opacity:0}12%,80%{scale:1;opacity:1}100%{opacity:0}}
+.marks{margin-top:14px;padding:4px 0;overflow:hidden}.marks table{table-layout:fixed}.marks td,.marks th{padding:0;height:46px;text-align:center!important;font-size:16px;color:var(--ink);font-weight:700}.marks thead>*>*{height:34px}
+.marks tr>:first-child{width:23%;text-align:left!important;padding-left:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:600;color:var(--ink)!important}.marks .pt{display:none}
+.marks .on{background:var(--green);--ink:#fff;--tint:#fff}.marks .dead>*,.marks th.dead{opacity:.4}.marks svg{width:24px;height:24px;display:block;margin:auto;fill:none;stroke:var(--tint);stroke-width:2.6;stroke-linecap:round}.cr #hint{min-height:44px}
+#visit{display:grid;grid-template-columns:repeat(3,1fr) 76px;gap:8px;margin-top:14px}#visit span{background:var(--card);border-radius:14px;min-height:52px;display:grid;place-items:center;font-size:20px;font-weight:600}#visit .t{background:none;font-size:26px;font-weight:800}
+#hint{min-height:58px;padding:12px 4px;font-size:20px;font-weight:700;color:var(--tint)}#hint small{color:var(--soft);font-weight:500;font-size:15px}
+kbd{font:600 14px/1 inherit;font-family:inherit;background:var(--card);border-radius:6px;padding:3px 7px;box-shadow:0 1px 0 var(--soft)}
+#keys{font-size:14px;line-height:2}@media(max-width:760px){#keys{display:none}#hint{min-height:44px;padding:8px 4px}.p strong{font-size:52px}}
+</style>
+<section id="game" hidden>
+ <div class="bar"><button id="back" class="plain">Setup</button><h1 id="title"></h1><button id="stats" class="plain">Stats</button></div>
+ <div id="cards"></div>
+ <div id="marks"></div>
+ <div id="visit"></div>
+ <p id="hint" aria-live="polite"></p>
+ <p id="keys" class="soft">Type <kbd>20</kbd> <kbd>D16</kbd> <kbd>T19</kbd> then <kbd>Enter</kbd>. <kbd>B</kbd> bullseye, <kbd>M</kbd> miss, <kbd>Backspace</kbd> undo.</p>
+</section>
+
+<style>
+#input{position:sticky;top:20px}#board{display:block;width:100%;max-width:calc(100svh - 170px);min-width:min(100%,320px);margin:14px auto;touch-action:manipulation}
+#board path,#board circle{transition:opacity .1s}#board text{font:700 17px -apple-system,Inter,"Segoe UI",sans-serif;fill:#f5f1e6;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.play #board [data-s]{cursor:crosshair}.play #board [data-s]:hover{opacity:.72}
+#board .aim{stroke:#ffd23f;stroke-width:3.5;paint-order:stroke}
+#pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0}#pad button{background:var(--card);min-height:clamp(48px,8.5vh,76px);padding:0;font-size:21px;border-radius:16px}#pad .d{background:var(--green);color:#fff}#pad .r{background:var(--red);color:#fff}#pad .w{font-size:15px;grid-column:span 2}#pad [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-6px}
+.cr #pad{grid-template-columns:repeat(6,minmax(0,1fr))}.cr #pad [data-n="25"]{grid-column:span 2}.play #board .off{opacity:.25}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.setup .ctl{display:none}
+dialog{border:0;border-radius:28px;padding:26px;width:min(560px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 30px 80px #0007}dialog::backdrop{background:#0008}
+dialog h1{text-align:center;margin-bottom:4px}dialog>p{text-align:center;margin-bottom:18px}dialog .card{margin-bottom:18px}dialog .two{margin-top:10px}
+table{width:100%;border-collapse:collapse}td,th{padding:9px 4px;text-align:right;font-size:15px;overflow-wrap:anywhere}td:first-child,th:first-child{text-align:left;color:var(--soft);font-weight:400}tr+tr>*{border-top:1px solid var(--fill)}
+.scroll{overflow-x:auto}.wide td,.wide th{padding:9px 6px;overflow-wrap:normal}.wide td{white-space:nowrap}.wide td:first-child{max-width:130px;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
+#cards.lots{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.lots .p{padding:10px}.lots .p div:first-child{font-size:14px}.lots .p strong{font-size:38px}.lots .p div:last-child{font-size:13px}.lots .p div:last-child span+span{display:none}.big .marks td,.big .marks th{height:36px}
+#pad{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:760px){
+main.play{padding:6px 12px 10px;gap:8px}.play .bar{margin-bottom:4px}.bar h1{font-size:17px}.bar button{padding:0 6px}
+#cards,#cards.many{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.play .p{padding:7px 10px;border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center}
+.play .p strong{font-size:32px;line-height:1.1;grid-area:1/2/3/3}.play .p div:first-child{font-size:13px;justify-content:start;gap:4px}.play .pill{padding:0 5px;border-radius:8px}.play .p div:last-child{font-size:13px}.p div:last-child span+span{display:none}
+.play .many .p{display:block;padding:6px 8px;text-align:center}.play .many .p div:first-child{font-size:13px;justify-content:center;gap:4px}.play .many .p strong{font-size:28px}.many .p div:last-child{display:none}.play .many .pill{padding:0;background:none}
+.play #cards.lots{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.play .lots .p{padding:4px 6px;border-radius:12px}.play .lots .p strong{font-size:24px}
+.cr #cards,.cr #cards.many,.cr.play #cards.lots{display:none}.marks{margin-top:0}.marks td,.marks th{height:36px;font-size:15px}.marks thead>*>*{height:26px;font-size:13px}.marks tr>:first-child{padding-left:10px;font-size:14px;width:22%}.marks .pt{display:table-cell;width:13%;font-size:18px}.marks svg{width:20px;height:20px}
+#visit{margin-top:8px;grid-template-columns:repeat(3,1fr) 56px}#visit span{min-height:36px;font-size:17px;border-radius:11px}#visit .t{font-size:21px}.cr #visit{grid-template-columns:repeat(3,1fr)}.cr #visit .t{display:none}
+#hint,.cr #hint{min-height:28px;padding:4px 4px 0;font-size:16px;line-height:24px}.cr #hint:empty{min-height:0;padding:0}
+#input{position:static}.play .seg button{min-height:34px}.play #board{max-width:max(240px,calc(100svh - 318px));min-width:0;margin:8px auto}.cr #board{max-width:max(240px,calc(100svh - 266px - 36px*var(--n)))}.play.big #board{max-width:max(220px,calc(100svh - 362px))}.cr.big #board{max-width:max(220px,calc(100svh - 266px - 27px*var(--n)))}.big .marks td,.big .marks th{height:27px}.big .marks svg{width:18px;height:18px}
+#pad,.cr #pad{grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;margin:8px 0}#pad button,.cr #pad [data-n="25"]{grid-column:span 2;min-height:clamp(44px,7svh,58px);font-size:18px;border-radius:12px}#pad .w{grid-column:span 7;font-size:16px}}
+</style>
+<section id="input">
+ <div class="seg ctl" role="group" aria-label="Input"><button id="mBoard">Dartboard</button><button id="mPad">Keypad</button></div>
+ <svg id="board" viewBox="-222 -222 444 444" role="img" aria-label="Dartboard. Click where the dart landed; the keypad and keyboard do the same."></svg>
+ <div id="pad" hidden></div>
+ <div class="two ctl"><button id="miss">Miss</button><button id="undo">Undo dart</button></div>
+</section>
+</main>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+// ---- Rules. A match is its settings plus every dart [segment, multiplier, x, y]; the rest is replayed.
+const val=d=>d[0]*d[1],name=d=>!d[0]?'Miss':d[0]==25&&d[1]==2?'Bull':['','','D','T'][d[1]]+d[0];
+const CR=[20,19,18,17,16,15,25],isC=m=>m.set.start=='cricket',game=q=>q.start=='cricket'?'Cricket':q.start;
+// Cricket: three marks close a number; more score while an opponent still has it open. Here rem holds points.
+function replayC(m){
+ const {legs,players}=m.set,n=players.length,zero=()=>players.map(()=>CR.map(()=>0));
+ const s={rem:Array(n).fill(0),mk:zero(),won:Array(n).fill(0),last:Array(n).fill(null),st:players.map(()=>({pts:0,darts:0,marks:0,best:0})),p:0,first:0,visit:[],win:null,ev:null};
+ let hits=0;
+ for(const d of m.darts){
+  if(s.win!==null)break;
+  const p=s.p,t=s.st[p],i=CR.indexOf(d[0]);s.visit.push(d);s.ev=['dart',p];
+  if(i>=0){const mine=s.mk[p],need=Math.min(d[1],3-mine[i]),extra=d[1]-need,open=s.mk.some((o,j)=>j!=p&&o[i]<3);
+   mine[i]+=need;hits+=need;if(extra&&open){hits+=extra;s.rem[p]+=extra*d[0];t.pts+=extra*d[0]}}
+  const won=s.mk[p].every(x=>x==3)&&s.rem[p]>=Math.max(...s.rem);
+  if(!won&&s.visit.length<3)continue;
+  t.darts+=s.visit.length;t.marks+=hits;t.best=Math.max(t.best,hits);s.last[p]=hits;if(hits==9)s.ev=['nine',p];
+  s.visit=[];hits=0;
+  if(!won){s.p=(p+1)%n;continue}
+  s.won[p]++;if(s.won[p]>=legs){s.win=p;s.ev=['match',p];break}
+  s.ev=['leg',p];s.rem.fill(0);s.last.fill(null);s.mk=zero();s.p=s.first=(s.first+1)%n;
+ }
+ return s}
+function replay(m){
+ if(isC(m))return replayC(m);
+ const {start,dout,legs,players}=m.set,n=players.length;
+ const s={rem:Array(n).fill(start),won:Array(n).fill(0),last:Array(n).fill(null),st:players.map(()=>({pts:0,darts:0,best:0,max:0,out:0})),p:0,first:0,visit:[],prev:[],win:null,ev:null};
+ const next=()=>{s.prev=s.visit;s.visit=[];s.p=(s.p+1)%n};
+ for(const d of m.darts){
+  if(s.win!==null)break;
+  s.visit.push(d);const p=s.p,left=s.rem[p]-val(d),sum=s.visit.reduce((a,b)=>a+val(b),0),t=s.st[p];
+  const rec=k=>{t.pts+=sum;t.darts+=k;t.best=Math.max(t.best,sum);if(sum==180)t.max++;s.last[p]=sum};
+  if(!left&&(!dout||d[1]==2)){
+   s.rem[p]=0;rec(s.visit.length);t.out=Math.max(t.out,sum);s.won[p]++;s.visit=[];s.prev=[];
+   if(s.won[p]>=legs){s.win=p;s.ev=['match',p];break}
+   s.ev=['leg',p];s.rem.fill(start);s.last.fill(null);s.p=s.first=(s.first+1)%n;
+  }else if(left<=0||dout&&left==1){s.rem[p]+=sum-val(d);t.darts+=3;s.last[p]=0;s.ev=['bust',p];next()}
+  else{s.rem[p]=left;s.ev=['dart',p];if(s.visit.length==3){rec(3);if(sum==180)s.ev=['180',p];next()}}
+ }
+ return s}
+const nums=[...Array(20)].map((_,i)=>i+1),S=[...nums,25].map(n=>[n,1]),D=[...nums,25].map(n=>[n,2]),T=nums.map(n=>[n,3]),ALL=[...S,...D,...T].sort((a,b)=>val(b)-val(a));
+const setup=([n,m])=>n==25?3+m:[0,1+(20-n)*.01,5+(20-n)*.1,3+(20-n)*.15][m];
+const fin=(d,dout)=>!dout?setup(d):({20:0,16:.1,18:.6,12:.7,8:.7,10:.8,25:4})[d[0]]??(d[0]%2?1.8:1.2);
+function best(r,k,dout){let b=null;
+ for(const d of k==1&&dout?D:ALL){
+  if(k==1){if(val(d)==r&&(!b||fin(d,dout)<b.c))b={d:[d],c:fin(d,dout)};continue}
+  if(val(d)>=r)continue;const q=best(r-val(d),k-1,dout);
+  if(q&&(!b||setup(d)+q.c<b.c))b={d:[d,...q.d],c:setup(d)+q.c}}
+ return b}
+const checkout=(r,k,dout)=>{if(r>0&&r<=k*60)for(let i=1;i<=k;i++){const b=best(r,i,dout);if(b)return b.d}return null};
+
+// ---- State
+const KEY='darts-counter-1',base={set:{start:501,dout:true,legs:2,players:['Player 1','Player 2']},active:null,history:[],mode:innerWidth>760?'board':'pad'};
+let db=base,s=null,playing=false,mul=1,buf='',note='',flashT;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch{}};
+const begin=set=>{db.active={id:Date.now(),set:structuredClone(set),darts:[]};playing=true;mul=1;buf=note='';refresh()};
+const archive=()=>{if(db.active&&s?.win!=null){db.history.unshift({...db.active,date:Date.now()});db.history.length=Math.min(db.history.length,200);db.active=null;playing=false}};
+function refresh(){s=db.active&&replay(db.active);save();draw()}
+function add(d){if(!playing||!s||s.win!==null)return;
+ db.active.darts.push(d);mul=1;buf=note='';refresh();const [e,p]=s.ev,w=db.active.set.players[p];
+ if(e=='bust')flash('Bust',w,'--red');if(e=='leg')flash('Leg',w,'--green');if(e=='180')flash('180',w,'--green');if(e=='nine')flash('9 marks',w,'--green');if(e=='match')result()}
+function undo(){if(db.active?.darts.length){db.active.darts.pop();mul=1;buf=note='';$('flash')?.remove();refresh()}}
+function flash(a,b,c){const f=document.createElement('div');f.id='flash';f.setAttribute('role','status');f.innerHTML=`<span style="background:var(${c})">${a}<small>${esc(b)}</small></span>`;$('flash')?.remove();$('game').append(f);clearTimeout(flashT);flashT=setTimeout(()=>f.remove(),1600)}
+
+// ---- Drawing
+const list=a=>a.join(' – ');
+const table=(m,r)=>{const row=(l,f)=>[l,...r.st.map(f)],wide=r.st.length>4;
+ let g=[['',...m.set.players.map(esc)],row('Legs',(t,i)=>r.won[i]),...(isC(m)?[row('Marks per visit',mpr),row('Best visit',t=>t.best+(t.best==1?' mark':' marks')),row('Points scored',t=>t.pts)]:[row('Average',avg),row('Best visit',t=>t.best),row('180s',t=>t.max),row('Best finish',t=>t.out||'–')]),row('Darts',t=>t.darts)];
+ // One column per player; from five players on, one line per player instead.
+ if(wide)g=g[0].map((_,i)=>g.map(x=>x[i]));
+ return `<div class="scroll"><table${wide?' class="wide"':''}>${g.map((x,i)=>`<tr>${x.map(c=>i?`<td>${c}</td>`:`<th>${c}</th>`).join('')}</tr>`).join('')}</table></div>`};
+const mpr=t=>(t.darts?t.marks/t.darts*3:0).toFixed(2);
+const avg=t=>(t.darts?t.pts/t.darts*3:0).toFixed(1);
+function draw(){
+ document.querySelector('main').className=playing?'play'+(isC(db.active)?' cr':''):'setup';$('home').hidden=playing;$('game').hidden=!playing;
+ const pad=playing&&db.mode=='pad';$('pad').hidden=!pad;$('board').style.display=pad?'none':'';
+ $('mBoard').setAttribute('aria-pressed',!pad);$('mPad').setAttribute('aria-pressed',pad);
+ playing?drawGame():drawHome();marks()}
+function drawHome(){const q=db.set;
+ $('scores').innerHTML=[301,501,701,'cricket'].map(n=>`<button style="padding:0 4px" data-n="${n}" aria-pressed="${q.start==n}">${game({start:n})}</button>`).join('');
+ $('dout').checked=q.dout;$('doutRow').hidden=q.start=='cricket';$('cricketInfo').hidden=q.start!='cricket';$('legs').textContent=q.legs;$('less').disabled=q.legs<2;$('more').disabled=q.legs>14;
+ $('players').innerHTML=q.players.map((p,i)=>`<div class="row"><input type="text" id="p${i}" maxlength="24" autocomplete="off" aria-label="Player ${i+1}" value="${esc(p)}">${i?`<button class="x" data-up="${i}" aria-label="Move ${esc(p)} up">↑</button>`:''}${q.players.length>1?`<button class="x" data-rm="${i}" aria-label="Remove ${esc(p)}">×</button>`:''}</div>`).join('')+(q.players.length<8?'<div class="row"><button class="plain" id="addP" style="text-align:left;padding:0">Add player</button></div>':'');
+ const a=db.active;$('resume').hidden=!a;if(a)$('resume').innerHTML=`<span>${esc(list(a.set.players))}<br><span class="soft">${list(s.rem)} ${isC(a)?'points':'left'}</span></span><b>Resume</b>`;
+ $('history').innerHTML=db.history.map((m,i)=>{const r=replay(m);return `<details><summary>${esc(list(m.set.players))}<span class="soft">${list(r.won)} in ${game(m.set)}, ${new Date(m.date).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</span></summary>${table(m,r)}<button class="plain" data-del="${i}" style="color:var(--red)">Delete match</button></details>`}).join('')||'<div class="row soft"><span>Finished matches appear here, saved in this browser.</span></div>'}
+function drawGame(){const q=db.active.set,n=q.players.length,c=isC(db.active);
+ $('title').textContent=q.legs>1?`Leg ${s.won.reduce((a,b)=>a+b,0)+(s.win===null)}, first to ${q.legs}`:game(q);
+ $('cards').className=(n==1?'n1':'')+(n>2?' many':'')+(n>4?' lots':'');
+ document.querySelector('main').style.setProperty('--n',n);document.querySelector('main').classList.toggle('big',n>4);
+ $('cards').innerHTML=q.players.map((p,i)=>`<div class="p${i==s.p&&s.win===null?' on':''}"${i==s.p?' aria-current="true"':''}><div><span>${esc(p)}</span>${q.legs>1?`<span class="pill" aria-label="${s.won[i]} legs">${s.won[i]}</span>`:''}</div><strong>${s.rem[i]}</strong><div><span>${c?'Marks '+mpr(s.st[i]):'Avg '+avg(s.st[i])}</span><span>Last ${s.last[i]??'–'}</span></div></div>`).join('');
+ $('visit').innerHTML=[0,1,2].map(i=>`<span>${s.visit[i]?name(s.visit[i]):'<i class="soft">–</i>'}</span>`).join('')+`<span class="t">${c?'':s.visit.reduce((a,b)=>a+val(b),0)}</span>`;
+ $('marks').innerHTML=c?drawMarks(q.players):'';
+ $('undo').disabled=!db.active.darts.length;drawPad();drawHint()}
+const X='<path d="M5 19 19 5"/>',MK=['',X,X+'<path d="M5 5l14 14"/>',X+'<path d="M5 5l14 14"/><circle cx="12" cy="12" r="10.4"/>'];
+function drawMarks(pl){const dead=CR.map((c,i)=>s.mk.every(k=>k[i]==3)?' class="dead"':'');
+ return `<div class="card marks"><table><thead><tr><td></td><td class="pt"></td>${CR.map((c,i)=>`<th scope="col"${dead[i]}>${c==25?'Bull':c}</th>`).join('')}</tr></thead><tbody>${pl.map((p,j)=>`<tr${j==s.p&&s.win===null?' class="on"':''}><th scope="row">${esc(p)}</th><td class="pt">${s.rem[j]}</td>${CR.map((c,i)=>`<td${dead[i]}><svg viewBox="0 0 24 24" role="img" aria-label="${esc(p)}: ${s.mk[j][i]} of 3">${MK[s.mk[j][i]]}</svg></td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+let route=null;
+function drawHint(){route=s.win===null&&!isC(db.active)?checkout(s.rem[s.p],3-s.visit.length,db.active.set.dout):null;
+ $('hint').innerHTML=buf?`${esc(buf)} <small>press Enter</small>`:note?`<small>${esc(note)}</small>`:route?`<small>Checkout</small> ${route.map(name).join('  ·  ')}`:''}
+function drawPad(){const c=['','','d','r'][mul];
+ [...$('pad').children].forEach(b=>{const n=+b.dataset.n;if(n){b.hidden=isC(db.active)&&n<15;b.textContent=n==25&&mul==3?25:name([n,mul]);b.className=n==25&&mul==3?'':c;b.disabled=n==25&&mul==3}
+ if(b.dataset.m)b.setAttribute('aria-pressed',mul==b.dataset.m)})}
+function marks(){const b=$('board'),c=playing&&isC(db.active);
+ b.querySelectorAll('g [data-s]').forEach(e=>{const i=CR.indexOf(+e.dataset.s);e.classList.toggle('off',c&&(i<0||s.mk.every(k=>k[i]==3)))});
+ b.querySelectorAll('.aim').forEach(e=>e.classList.remove('aim'));
+ if(playing&&route){const e=[...b.querySelectorAll(`[data-s="${route[0][0]}"][data-m="${route[0][1]}"]`)];e.forEach(x=>{x.classList.add('aim');x.parentNode.append(x)})}
+ $('hits').innerHTML=playing&&s?s.visit.filter(d=>d.length>2).map(d=>`<circle cx="${+d[2]}" cy="${+d[3]}" r="6" fill="#2f8cff" stroke="#fff" stroke-width="2.5"/>`).join(''):''}
+
+// ---- Dartboard
+{const order=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5],pt=(r,a)=>`${(r*Math.sin(a)).toFixed(2)} ${(-r*Math.cos(a)).toFixed(2)}`,h=Math.PI/20;
+ let o='<circle r="220" fill="#17181a" data-s="0" data-m="1"/>';const w=[];
+ order.forEach((n,i)=>{const a=i*2*h,odd=i%2;
+  for(const [r,R,m] of [[20,98,1],[112,160,1],[98,112,3],[160,175,2]])
+   w.push(`<path d="M${pt(r,a-h)}L${pt(R,a-h)}A${R} ${R} 0 0 1 ${pt(R,a+h)}L${pt(r,a+h)}A${r} ${r} 0 0 0 ${pt(r,a-h)}Z" fill="${m==1?(odd?'#f3ead3':'#232427'):odd?'#178a5c':'#d0333b'}" stroke="#9a9a94" stroke-width=".8" data-s="${n}" data-m="${m}"/>`);
+  o+=`<text x="${(197*Math.sin(a)).toFixed(1)}" y="${(-197*Math.cos(a)).toFixed(1)}">${n}</text>`});
+ $('board').innerHTML=o+'<g>'+w.join('')+'<circle r="20" fill="#178a5c" stroke="#9a9a94" stroke-width=".8" data-s="25" data-m="1"/></g><g><circle r="9.5" fill="#d0333b" stroke="#9a9a94" stroke-width=".8" data-s="25" data-m="2"/></g><g id="hits" pointer-events="none"></g>';
+ $('board').onclick=e=>{const t=e.target.dataset;if(t.s===undefined)return;const b=$('board').getBoundingClientRect(),k=444/b.width;add([+t.s,+t.m,Math.round((e.clientX-b.left)*k-222),Math.round((e.clientY-b.top)*k-222)])}}
+$('pad').innerHTML=[...nums,25].map(n=>`<button data-n="${n}">${n}</button>`).join('')+'<button class="d w" data-m="2">Double</button><button class="r w" data-m="3">Triple</button>';
+$('pad').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.n)add([+b.dataset.n,mul]);else{mul=mul==b.dataset.m?1:+b.dataset.m;drawPad()}};
+
+// ---- Dialogs
+const dlg=$('dlg'),open=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
+function result(){const m=db.active;open(`<h1 id="dt">${esc(m.set.players[s.win])} wins</h1><p class="soft">${list(s.won)}</p><div class="card">${table(m,s)}</div><button class="go" data-a="again" autofocus>Rematch</button><div class="two"><button data-a="undo">Undo last dart</button><button data-a="close">Done</button></div>`)}
+dlg.onclick=e=>{const a=e.target.dataset.a;if(!a)return;
+ if(a=='undo')undo();
+ if(a=='again'){const q=structuredClone(db.active.set);q.players.push(q.players.shift());archive();begin(q)}
+ if(a=='end'){db.active=null;playing=false}
+ if(a=='new'){db.active=null;launch()}
+ dlg.close()};
+dlg.onclose=()=>{archive();refresh()};
+function launch(){db.set.players=db.set.players.map((p,i)=>p.trim()||`Player ${i+1}`);begin(db.set)}
+
+// ---- Events
+$('start').onclick=()=>db.active?open('<h1 id="dt">Replace the match in progress?</h1><p class="soft">The unfinished match will be lost.</p><button class="go" data-a="new">Start new match</button><div class="two" style="grid-template-columns:1fr"><button data-a="close">Cancel</button></div>'):launch();
+$('stats').onclick=()=>open(`<h1 id="dt">Statistics</h1><p class="soft">Completed visits only</p><div class="card">${table(db.active,s)}</div><button class="go" data-a="close">Continue</button><div class="two" style="grid-template-columns:1fr"><button class="plain" style="color:var(--red)" data-a="end">End match without saving</button></div>`);
+$('resume').onclick=()=>{playing=true;refresh()};$('back').onclick=()=>{playing=false;refresh()};
+$('miss').onclick=()=>add([0,1]);$('undo').onclick=undo;
+$('mBoard').onclick=()=>{db.mode='board';refresh()};$('mPad').onclick=()=>{db.mode='pad';refresh()};
+$('scores').onclick=e=>{if(e.target.dataset.n){db.set.start=+e.target.dataset.n||'cricket';refresh()}};
+$('dout').onchange=e=>{db.set.dout=e.target.checked;save()};
+$('less').onclick=()=>{db.set.legs--;refresh()};$('more').onclick=()=>{db.set.legs++;refresh()};
+$('players').oninput=e=>{db.set.players[+e.target.id.slice(1)]=e.target.value;save()};
+$('players').onclick=e=>{const p=db.set.players,{up,rm}=e.target.dataset;
+ if(up)p.splice(up-1,0,p.splice(+up,1)[0]);else if(rm)p.splice(+rm,1);
+ else if(e.target.id=='addP'){let k=p.length+1;while(p.includes('Player '+k))k++;p.push('Player '+k)}else return;refresh()};
+$('history').onclick=e=>{const i=e.target.dataset.del;if(i){db.history.splice(+i,1);refresh()}};
+addEventListener('keydown',e=>{
+ if(!playing||dlg.open||e.ctrlKey||e.metaKey||e.altKey)return;
+ const k=e.key.toUpperCase();
+ if(k=='BACKSPACE'){e.preventDefault();if(buf){buf=buf.slice(0,-1);drawHint()}else if(!e.repeat)undo();return}
+ if(k=='ESCAPE'){buf=note='';drawHint();return}
+ if(k=='ENTER'){if(!buf)return;e.preventDefault();
+  const m=/^([SDT]?)(\d{1,2})$/.exec(buf),n=m&&+m[2],x=m&&({D:2,T:3})[m[1]]||1;
+  if(m&&n==50&&!m[1])return add([25,2]);if(m&&n==0&&!m[1])return add([0,1]);
+  if(m&&(n>=1&&n<=20||n==25&&x<3))return add([n,x]);
+  note=buf+' is not a dart. Try 20, D16 or T19.';buf='';drawHint();return}
+ if(e.repeat)return;
+ if(!buf&&k=='B')return add([25,2]);if(!buf&&k=='M')return add([0,1]);
+ if(/^[SDT]$/.test(k)&&!buf||/^\d$/.test(k)&&buf.length<3){note='';buf+=k;drawHint()}});
+
+// ---- Start
+const boot=d=>{let o=d?.db;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(o?.set?.players?.length)db={...base,...o};
+ if(db.active){s=replay(db.active);playing=d?.db?!!d.playing:true;archive()}
+ refresh()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({db,playing}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}</script></body></html>
